@@ -44,7 +44,7 @@ Standards anchoring: NIST AI RMF MANAGE expects measurable, responsive controls;
 | **Disk I/O** | `io.max` IOPS + bytes/sec per block device | Saturate the host's disk and starve other tenants | 500 IOPS / 10 MB/s per device |
 | **Host network bandwidth** | egress + ingress (via tc + policy at proxy) | Exfiltration + cost + fairness | 25 MB/min egress through proxy; 10 Mbps shaped on the tap/veth |
 | **Wall-clock** | Deadline from the runtime | Runaway sandboxes | 15 min default; renewable up to tenant cap |
-| **GPU time / VRAM** | Scheduler-level; not in scope here | Not in scope for this exercise; referenced by mod-406 |
+| **GPU time / VRAM** | Scheduler-level; not in scope here | GPU exhaustion and cost fairness | Not in scope for this exercise; referenced by mod-406 |
 
 Every quota has a **tier default**, a **tenant override** range, and a **per-call override** range. The runtime refuses to start a sandbox requesting outside the tenant's permitted range.
 
