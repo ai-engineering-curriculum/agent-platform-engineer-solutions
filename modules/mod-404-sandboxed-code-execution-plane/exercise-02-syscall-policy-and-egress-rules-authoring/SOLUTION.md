@@ -63,7 +63,7 @@ This is an OCI seccomp profile. It errors on any syscall not in the allowlist an
         "sched_yield", "sendfile", "sendmmsg", "sendmsg", "sendto",
         "set_robust_list", "set_tid_address", "setgid", "setgroups",
         "setpgid", "setpriority", "setsid", "setsockopt", "setuid",
-        "shutdown", "sigaltstack", "socket", "socketpair", "splice",
+        "shutdown", "sigaltstack", "socketpair", "splice",
         "statfs", "statx", "sysinfo", "tgkill", "timer_create",
         "timer_delete", "timer_settime", "timerfd_create", "timerfd_settime",
         "times", "uname", "unlinkat", "utimensat", "wait4", "waitid",
@@ -74,12 +74,20 @@ This is an OCI seccomp profile. It errors on any syscall not in the allowlist an
     {
       "names": ["socket"],
       "action": "SCMP_ACT_ALLOW",
-      "args": [
-        { "index": 0, "value": 2,  "op": "SCMP_CMP_EQ" },
-        { "index": 0, "value": 10, "op": "SCMP_CMP_EQ" },
-        { "index": 0, "value": 1,  "op": "SCMP_CMP_EQ" }
-      ],
-      "comment": "AF_INET, AF_INET6, AF_UNIX only; no AF_PACKET, AF_NETLINK, AF_BLUETOOTH"
+      "args": [{ "index": 0, "value": 1, "op": "SCMP_CMP_EQ" }],
+      "comment": "AF_UNIX"
+    },
+    {
+      "names": ["socket"],
+      "action": "SCMP_ACT_ALLOW",
+      "args": [{ "index": 0, "value": 2, "op": "SCMP_CMP_EQ" }],
+      "comment": "AF_INET"
+    },
+    {
+      "names": ["socket"],
+      "action": "SCMP_ACT_ALLOW",
+      "args": [{ "index": 0, "value": 10, "op": "SCMP_CMP_EQ" }],
+      "comment": "AF_INET6 — AF_PACKET, AF_NETLINK, AF_BLUETOOTH and all other families fall through to defaultAction (EPERM)"
     },
     {
       "names": ["clone"],
@@ -315,16 +323,29 @@ The suite below is a container-based functional test; it is runnable against the
 set -eu
 run_in_sandbox() { kubectl exec -n agent-sandboxes sandbox-canary -- sh -c "$1"; }
 
-# must fail: ptrace
-if run_in_sandbox 'python -c "import ctypes, os; libc=ctypes.CDLL(None); libc.ptrace(0,0,0,0)"' 2>/dev/null; then
+# must fail: ptrace.  When seccomp denies ptrace with EPERM, libc returns -1 and
+# Python exits 0; we need the probe itself to differentiate.  Exit 0 only if
+# the syscall was ALLOWED (rc != -1), so the shell `if` fires FAIL correctly.
+if run_in_sandbox 'python - <<PY 2>/dev/null
+import ctypes, sys
+libc = ctypes.CDLL(None, use_errno=True)
+rc = libc.ptrace(0, 0, 0, 0)
+sys.exit(0 if rc != -1 else 1)
+PY
+'; then
   echo "FAIL: ptrace was allowed"; exit 1
 fi
 
 # must succeed: open a file and read it
 run_in_sandbox 'python -c "print(open(\"/etc/hostname\").read())"'
 
-# must fail: load eBPF
-if run_in_sandbox 'python -c "import ctypes; ctypes.CDLL(None).syscall(321, 0, 0, 0)"' 2>/dev/null; then
+# must fail: load eBPF.  Same return-code check as ptrace above.
+if run_in_sandbox 'python - <<PY 2>/dev/null
+import ctypes, sys
+rc = ctypes.CDLL(None, use_errno=True).syscall(321, 0, 0, 0)
+sys.exit(0 if rc != -1 else 1)
+PY
+'; then
   echo "FAIL: bpf syscall was allowed"; exit 1
 fi
 ```

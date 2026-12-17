@@ -72,10 +72,12 @@ exercise-04/
     snapshot_manager.py            # take / restore / version snapshots
     isolation_tests.py             # proves no state leaks across restores
   guest/
-    init.sh                        # PID 1; mounts tmpfs, starts heartbeat
-    heartbeat.py                   # listens on vsock, acks "ready"
+    init.sh                        # PID 1; mounts tmpfs, runs entropy_receiver, starts heartbeat
+    heartbeat.py                   # listens on vsock port 1234, acks "ready"
     exec_server.py                 # receives payload, runs it, returns result
-    seed_prng.sh                   # re-seed /dev/urandom on restore
+    entropy_receiver.py            # listens on vsock port 1235 for host-provided entropy,
+                                   #   writes it to /dev/urandom, then exits (blocks init.sh
+                                   #   until the re-seed has actually happened)
   artifacts/
     vmlinux                        # minimal, uncompressed kernel (built elsewhere)
     rootfs.ro.ext4                 # read-only rootfs
@@ -119,15 +121,49 @@ When the host sees a `ready` reply, it timestamps `t_boot_ready` or `t_restore_r
 
 A naive snapshot approach copies kernel randomness pools into the snapshot. Every restore then has the same entropy; different sandboxes end up with the same `/dev/urandom` sequence; TLS nonces collide; UUIDs collide; cross-tenant leakage becomes a question of when, not if. Firecracker's docs call this out as a required operational step.
 
-The prototype handles it explicitly: on restore, the host pokes fresh entropy into the guest via vsock, and the guest's `seed_prng.sh` writes it to `/dev/urandom` **before** any user code runs.
+The prototype handles it explicitly: on restore, the host pokes fresh entropy into the guest via vsock, and a small guest-side receiver writes it to `/dev/urandom` **before** any user code runs.
+
+There is no magic `/dev/vsock-entropy` device in Linux, so the guest implements the receiver directly in `entropy_receiver.py`: listen on AF_VSOCK port 1235, read the 32 entropy bytes the host sends on resume, write them to `/dev/urandom`, and exit. `init.sh` runs this synchronously — the heartbeat server is not started, and no user payload may execute, until this process exits cleanly.
+
+```python
+# guest/entropy_receiver.py
+import socket, sys
+
+VSOCK_PORT = 1235
+NBYTES = 32
+
+s = socket.socket(socket.AF_VSOCK, socket.SOCK_STREAM)
+s.bind((socket.VMADDR_CID_ANY, VSOCK_PORT))
+s.listen(1)
+
+conn, _ = s.accept()
+buf = b""
+while len(buf) < NBYTES:
+    chunk = conn.recv(NBYTES - len(buf))
+    if not chunk:
+        break
+    buf += chunk
+conn.close()
+
+if len(buf) != NBYTES:
+    # Refuse to boot further — a short read means the host did not re-seed us
+    # and the snapshot's cached entropy would leak into this restore.
+    sys.exit(1)
+
+# Writing to /dev/urandom adds the bytes to the kernel entropy pool and
+# updates the PRNG state before the next consumer reads from it.
+with open("/dev/urandom", "wb", buffering=0) as f:
+    f.write(buf)
+```
 
 ```bash
-# guest/seed_prng.sh
+# guest/init.sh (relevant fragment)
 set -eu
-# Entropy is streamed in on vsock port 1235 at restore; 256 bits is enough.
-dd if=/dev/vsock-entropy of=/dev/urandom bs=32 count=1 status=none
-# Flush any seeded TCP timestamps and MAC state that would have come from the pool.
-echo 3 > /proc/sys/vm/drop_caches || true
+mount -t tmpfs tmpfs /tmp
+# Block here until the host has streamed fresh entropy in; refuse to continue
+# if the receiver exits non-zero (snapshot's pool would otherwise be reused).
+python3 /guest/entropy_receiver.py
+exec python3 /guest/heartbeat.py
 ```
 
 The host side sends 32 bytes read from `/dev/urandom` of the host per restore, keyed to the new sandbox id.
