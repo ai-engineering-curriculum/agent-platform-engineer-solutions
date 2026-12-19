@@ -10,3 +10,4 @@
 | 2026-12-18 | `fill-mod-410-reliability-engineering-and-sre-for-agents-solutions` | `mod-410-reliability-engineering-and-sre-for-agents` | Fill mod-410-reliability-engineering-and-sre-for-agents module exercise solutions |
 | 2026-12-18 | `fill-mod-409-agent-to-agent-routing-and-service-mesh-solutions` | `mod-409-agent-to-agent-routing-and-service-mesh` | Fill mod-409-agent-to-agent-routing-and-service-mesh module exercise solutions |
 | 2026-12-18 | `fill-mod-408-observability-and-opentelemetry-for-agents-solutions` | `mod-408-observability-and-opentelemetry-for-agents` | Fill mod-408-observability-and-opentelemetry-for-agents module exercise solutions |
+| 2026-12-19 | `fill-mod-411-safety-plane-and-guardrails-as-a-service-solutions` | `mod-411-safety-plane-and-guardrails-as-a-service` | Fill mod-411-safety-plane-and-guardrails-as-a-service module exercise solutions |
