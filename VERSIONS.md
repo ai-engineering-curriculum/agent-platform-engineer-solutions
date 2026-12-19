@@ -8,3 +8,5 @@
 | 2026-12-17 | `fill-mod-405-tool-and-permission-policy-plane-solutions` | `mod-405-tool-and-permission-policy-plane` | Fill mod-405-tool-and-permission-policy-plane module exercise solutions |
 | 2026-12-17 | `fill-mod-404-sandboxed-code-execution-plane-solutions` | `mod-404-sandboxed-code-execution-plane` | Fill mod-404-sandboxed-code-execution-plane module exercise solutions |
 | 2026-12-18 | `fill-mod-410-reliability-engineering-and-sre-for-agents-solutions` | `mod-410-reliability-engineering-and-sre-for-agents` | Fill mod-410-reliability-engineering-and-sre-for-agents module exercise solutions |
+| 2026-12-18 | `fill-mod-409-agent-to-agent-routing-and-service-mesh-solutions` | `mod-409-agent-to-agent-routing-and-service-mesh` | Fill mod-409-agent-to-agent-routing-and-service-mesh module exercise solutions |
+| 2026-12-18 | `fill-mod-408-observability-and-opentelemetry-for-agents-solutions` | `mod-408-observability-and-opentelemetry-for-agents` | Fill mod-408-observability-and-opentelemetry-for-agents module exercise solutions |
