@@ -37,7 +37,7 @@ Policy coverage: all SLIs in [[exercise-01-sli-and-slo-catalog-for-agent-workloa
 
 ### 2.2 Budget-allocation model
 
-Each SLO has a platform-wide budget (one budget per SLO per 30-day reporting window). That platform-wide budget is then allocated:
+Each SLO has a platform-wide budget — one budget per SLO per the reporting window the catalogue declares for that SLO, **not** a hard-coded 30-day window. Most catalogue SLOs use a 30-day rolling window; some use shorter ones because the failure mode exhausts tenant capacity faster than a monthly accounting period can absorb. The canonical example is E-02 (runaway-session rate), whose 24-hour rolling window is exercised in walkthrough 1 below — replacing it with a 30-day window would permit roughly 30× the runaway events at constant traffic before budget exhaustion, which defeats the whole point of the shorter window. The ladder shape in §2.4 is the same for every SLO; what changes with the catalogue window is the absolute budget size and the long/short alerting windows derived from it. That platform-wide budget is then allocated:
 
 | Allocation | Share | Purpose |
 |---|---|---|
@@ -87,7 +87,7 @@ Two anti-abuse rules:
 
 The policy specifies four burn-rate levels. Each level has a **detection rule**, a **named consequence**, and a **release valve**. The ladder is ordered from least to most severe; consequences are cumulative (level 3 includes level 2 includes level 1).
 
-Detection uses the multi-window multi-burn-rate pattern from the SRE Workbook (Chapter 5) with the same windows exercise 01 specifies, so the signal that trips the alert is the same signal that trips the policy level.
+Detection uses the multi-window multi-burn-rate pattern from the SRE Workbook (Chapter 5): each long window is **paired with a short confirmation window** at the same burn-rate threshold — typically 1/12 of the long window's length (e.g., 5 min paired with 1 h; 30 min paired with 6 h). An alert — and the corresponding policy level — only fires when **both** windows are above threshold, and clears when **either** drops below. The short-window pair is what prevents a transient outage from keeping Level 2's deploy restrictions in force for hours after burn has actually stopped; without it, an OR of two long-window rates can continue enforcing deploy restrictions long past recovery despite no ongoing burn. The specific windows and thresholds come from exercise 01's catalogue and scale with each SLO's reporting window per §2.2.
 
 #### Level 1 — Advisory (budget intact, burn healthy)
 
@@ -98,7 +98,7 @@ Detection uses the multi-window multi-burn-rate pattern from the SRE Workbook (C
 
 #### Level 2 — Elevated burn
 
-- **Trigger:** Fast-window burn rate (1h) ≥ 14.4× or slow-window burn rate (6h) ≥ 6×. These are the burn rates that correspond to consuming 2% and 5% of a 30-day budget in those windows.
+- **Trigger (illustrated for a 30-day SLO):** `(1h ≥ 14.4× AND 5m ≥ 14.4×)` **OR** `(6h ≥ 6× AND 30m ≥ 6×)`. Each long window is gated by a short confirmation window at the same burn-rate threshold; the alert — and this level's deploy restrictions — clears as soon as the short window drops below threshold (typically within the short window's length after burn stops), preventing an hours-long freeze tail after a transient outage has already recovered. The quoted rates correspond to consuming 2% and 5% of a 30-day budget in the long windows. **For SLOs with a shorter catalogue reporting window** (e.g., E-02 at 24 h), the long/short window pair and burn-rate thresholds are scaled to that window per §2.2 — the ladder shape is unchanged; only the arithmetic shifts.
 - **Consequence:**
   - Page the on-call for the responsible owner (platform SRE or tenant SRE per fault class).
   - **Non-safety deploys for the responsible owner require peer review from an SRE.** Safety-plane and regression-gate deploys ([[exercise-02-promptfoo-based-regression-gate]]) continue.
@@ -156,7 +156,7 @@ Exceptions are rare. Teams that exceed a small rolling threshold of exceptions a
 
 Three worked examples make the policy concrete.
 
-**Example 1 — Tenant deploys a runaway-loop regression.** A tenant deploys a prompt change at 14:00. Within 20 minutes, E-02 (runaway-session rate) crosses 14.4× burn on the 1-hour window. Attribution engine tags the events `tenant` (deploy within T=1h; errors isolated to this tenant). Level 2 fires:
+**Example 1 — Tenant deploys a runaway-loop regression.** A tenant deploys a prompt change at 14:00. Within 20 minutes, E-02 (runaway-session rate — **24-hour reporting window**, per the catalogue) crosses its Level 2 long-window burn-rate threshold with the paired short-window confirmation also tripped (the thresholds for E-02 scale to its 24-hour window per §2.2, so the specific burn multiple differs from the 30-day numbers quoted in §2.4). Attribution engine tags the events `tenant` (deploy within T=1h; errors isolated to this tenant). Level 2 fires:
 - Tenant's on-call is paged.
 - Soft freeze on canary configuration changes for this tenant.
 - The incident playbook in [[exercise-04-incident-playbook-for-runaway-agent-loop]] is engaged.
