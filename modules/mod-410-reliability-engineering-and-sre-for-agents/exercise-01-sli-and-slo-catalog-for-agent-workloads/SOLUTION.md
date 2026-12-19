@@ -51,7 +51,7 @@ The following table is the deliverable: indicator → specification → objectiv
 
 | ID | SLI | Specification | SLO | Window | Consequence |
 |---|---|---|---|---|---|
-| B-01 | Task completion rate | `(sessions terminating in `completed` or `handoff_accepted`) / (sessions terminating in any terminal state)` | ≥ 98% (platform-wide); per-tenant target set in onboarding | 30-day rolling | SLO report; drives capacity decisions |
+| B-01 | Task completion rate | `(sessions terminating in "completed" or "handoff_accepted") / (sessions terminating in any terminal state)` | ≥ 98% (platform-wide); per-tenant target set in onboarding | 30-day rolling | SLO report; drives capacity decisions |
 | B-02 | Task completion latency p95 | Wall-clock from session start to first terminal state, per task class (short / medium / long) | class-dependent (see §2.5) | 30-day rolling | Dashboard + ticket on breach |
 | B-03 | Durable-execution replay success | `(resumed runs that reach completion equal to their pre-restart trajectory) / (resumed runs)` — contract defined in [[exercise-03-checkpoint-and-resume-under-partial-failure]] | ≥ 99.95% | 30-day rolling | Page on breach (replay divergence is correctness) |
 | B-04 | Tool-call success rate | `(tool invocations returning a non-error structured response) / (tool invocations)`, aggregated per tool and per tenant | ≥ 99% per tool; outliers paged per tool owner | 7-day rolling | Per-tool ticketing; cross-walked with [[exercise-03-circuit-breaker-and-bulkhead-design]] |
